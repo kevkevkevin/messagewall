@@ -59,6 +59,8 @@
 
     const fullscreenBtn = document.getElementById('fullscreenBtn');
 
+    let persistFullscreen = false;
+
     function updateFullscreenButton() {
         if (!fullscreenBtn) return;
         if (document.fullscreenElement) {
@@ -70,22 +72,55 @@
         }
     }
 
+    function tryReenterFullscreen(retries = 3, delay = 350) {
+        if (!persistFullscreen) return;
+        if (document.fullscreenElement) return;
+        if (retries <= 0) return;
+        try {
+            document.documentElement.requestFullscreen().catch(() => {
+                setTimeout(() => tryReenterFullscreen(retries - 1, Math.round(delay * 1.5)), delay);
+            });
+        } catch (e) {
+            setTimeout(() => tryReenterFullscreen(retries - 1, Math.round(delay * 1.5)), delay);
+        }
+    }
+
     function toggleFullScreen() {
         if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(err => {
+            document.documentElement.requestFullscreen().then(() => {
+                persistFullscreen = true;
+                updateFullscreenButton();
+            }).catch(err => {
                 console.warn('Fullscreen request failed:', err);
             });
         } else {
-            document.exitFullscreen().catch(err => {
+            document.exitFullscreen().then(() => {
+                persistFullscreen = false;
+                updateFullscreenButton();
+            }).catch(err => {
                 console.warn('Exiting fullscreen failed:', err);
             });
         }
     }
 
+    document.addEventListener('fullscreenchange', () => {
+        updateFullscreenButton();
+        if (!document.fullscreenElement && persistFullscreen) {
+            setTimeout(() => tryReenterFullscreen(), 200);
+        }
+    });
+
+    document.addEventListener('focusin', (e) => {
+        const t = e.target;
+        if (!persistFullscreen) return;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) {
+            setTimeout(() => tryReenterFullscreen(), 150);
+        }
+    });
+
     if (fullscreenBtn) {
         fullscreenBtn.addEventListener('click', toggleFullScreen);
     }
-    document.addEventListener('fullscreenchange', updateFullscreenButton);
 
     // Navigation Logic
     window.goToStep = function(stepId) {
