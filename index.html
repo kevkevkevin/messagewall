@@ -3,15 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0067a7">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="./sansLogo.png">
+    <link rel="manifest" href="./manifest.webmanifest">
     <title>Event Guest Book</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header><img src="./sansLogo.png" width="100"></header>
 <button id="fullscreenBtn" aria-label="Enter full screen" title="Enter full screen">⛶</button>
-<div class="app-container">
-    <img src="./sansImg.png" alt="Guest Image">
-    <div id="step-1" class="step active">
+<div class="page-layout">
+    <div class="app-container">
+        <img src="./sansImg.png" alt="Guest Image">
+        <div id="step-1" class="step active">
         <h2>Welcome!</h2>
         <p>Let's start with your name.</p>
         <input type="text" id="guestName" placeholder="Tap to enter your name..." required>
@@ -31,11 +37,12 @@
         <button class="btn" id="closeSuccessBtn" style="width: auto; padding: 12px 40px; font-size: 16px; margin-top:10px;">Next Guest</button>
     </div>
 
-</div>
-<div class="footer">
-    <h3>SUSTAINABILITY CAMPAIGN</h3>
-    <p>A JOURNEY FROM AWARENESS TO MEASUREABLE IMPACT</p>
-    <p><img src="./campaignImage.png" alt="Campaign Image"></p>
+    </div>
+    <div class="footer">
+        <h3>SUSTAINABILITY CAMPAIGN</h3>
+        <p>A JOURNEY FROM AWARENESS TO MEASUREABLE IMPACT</p>
+        <p><img src="./campaignImage.png" alt="Campaign Image"></p>
+    </div>
 </div>
 
 <script type="module">
@@ -177,6 +184,12 @@
         document.getElementById('guestMessage').value = '';
         goToStep('step-1');
     });
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(err => {
+            console.warn('Service worker registration failed:', err);
+        });
+    }
 </script>
 </body>
 </html>

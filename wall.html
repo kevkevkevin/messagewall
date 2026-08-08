@@ -3,6 +3,12 @@
 
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0067a7">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="./sansLogo.png">
+    <link rel="manifest" href="./manifest.webmanifest">
     <title>Interactive Sticky Wall</title>
     <style>
         body {
@@ -177,6 +183,17 @@
             transform: scale(1) rotate(var(--rot)) !important;
             box-shadow: 5px 5px 15px rgba(0, 0, 0, 0.15);
             transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease;
+        }
+
+        .note.new-message {
+            animation: fadeIn 0.8s ease-out forwards, float 6s ease-in-out infinite alternate, newMessagePop 1.2s ease-out forwards;
+            border: 2px solid rgba(0, 103, 167, 0.4);
+        }
+
+        @keyframes newMessagePop {
+            0% { transform: scale(0.95) rotate(var(--rot)); box-shadow: 0 0 0 rgba(0, 103, 167, 0); }
+            50% { transform: scale(1.08) rotate(var(--rot)); box-shadow: 0 0 0 18px rgba(0, 103, 167, 0.16); }
+            100% { transform: scale(1) rotate(var(--rot)); box-shadow: 0 0 0 0 rgba(0, 103, 167, 0); }
         }
 
         /* TOGGLED CLEAN CAROUSEL GRID STATE */
@@ -542,10 +559,24 @@
         // AUTOMATIC CAROUSEL SCROLLING LOGIC
         let scrollPos1 = 0;
         let scrollPos2 = 0;
+        let row1Direction = 1;
+        let row2Direction = -1;
         let lastTime = 0;
         let scrollAnimationFrame = null;
         let isUserActiveScrolling = false; // pause briefly while user swipes manually
+        let pauseTimeout = null;
         const speedPerSecond = 45; // Smooth slow crawl speed in pixels per second
+
+        function pauseAutoScroll(duration = 1400) {
+            isUserActiveScrolling = true;
+            if (pauseTimeout) {
+                clearTimeout(pauseTimeout);
+            }
+            pauseTimeout = setTimeout(() => {
+                isUserActiveScrolling = false;
+                pauseTimeout = null;
+            }, duration);
+        }
 
         function startAutoScroll() {
             stopAutoScroll();
@@ -573,25 +604,35 @@
                 const row2 = document.getElementById('carousel-row-2');
 
                 if (!isScrollingPaused && !isUserActiveScrolling) {
-                    // Row 1: Left to Right
+                    // Row 1: Scroll left/right ping-pong
                     if (row1) {
                         const maxScroll1 = row1.scrollWidth - row1.clientWidth;
                         if (maxScroll1 > 0) {
-                            scrollPos1 += speedPerSecond * deltaTime;
-                            if (scrollPos1 >= maxScroll1 - 2) {
+                            scrollPos1 += speedPerSecond * deltaTime * row1Direction;
+                            if (scrollPos1 >= maxScroll1) {
+                                scrollPos1 = maxScroll1;
+                                row1Direction = -1;
+                            }
+                            if (scrollPos1 <= 0) {
                                 scrollPos1 = 0;
+                                row1Direction = 1;
                             }
                             row1.scrollLeft = scrollPos1;
                         }
                     }
 
-                    // Row 2: Right to Left
+                    // Row 2: Scroll right/left ping-pong
                     if (row2) {
                         const maxScroll2 = row2.scrollWidth - row2.clientWidth;
                         if (maxScroll2 > 0) {
-                            scrollPos2 -= speedPerSecond * deltaTime;
-                            if (scrollPos2 <= 2) {
+                            scrollPos2 += speedPerSecond * deltaTime * row2Direction;
+                            if (scrollPos2 <= 0) {
+                                scrollPos2 = 0;
+                                row2Direction = 1;
+                            }
+                            if (scrollPos2 >= maxScroll2) {
                                 scrollPos2 = maxScroll2;
+                                row2Direction = -1;
                             }
                             row2.scrollLeft = scrollPos2;
                         }
@@ -794,6 +835,8 @@
 
                 // Attach drag events to the note card
                 makeDraggable(note);
+                note.classList.add('new-message');
+                note.addEventListener('animationend', () => note.classList.remove('new-message'), { once: true });
 
                 // Prepend instead of append so newer items appear first
                 if (wallContainer.classList.contains('grid-mode')) {
@@ -804,15 +847,24 @@
                         const count2 = row2.children.length;
                         if (count1 <= count2) {
                             row1.prepend(note);
+                            note.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
                         } else {
                             row2.prepend(note);
+                            note.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
                         }
+                        pauseAutoScroll();
                     } else {
                         wallContainer.prepend(note);
                     }
                 } else {
                     wallContainer.prepend(note);
                 }
+            });
+        }
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').catch(err => {
+                console.warn('Service worker registration failed:', err);
             });
         }
     </script>
