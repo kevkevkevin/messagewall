@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Event Guest Book</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><img src="./sansLogo.png" width="100"></header>
+<button id="fullscreenBtn" aria-label="Enter full screen" title="Enter full screen">⛶</button>
+<div class="app-container">
+    <img src="./sansImg.png" alt="Guest Image">
+    <div id="step-1" class="step active">
+        <h2>Welcome!</h2>
+        <p>Let's start with your name.</p>
+        <input type="text" id="guestName" placeholder="Tap to enter your name..." required>
+        <button class="btn" id="nextToStep2">Next</button>
+    </div>
+
+    <div id="step-3-text" class="step">
+        <h2>Leave your message</h2>
+        <textarea id="guestMessage" rows="5" placeholder="Write something wonderful..."></textarea>
+        <button class="btn" id="sendTextBtn">Send to Wall 🚀</button>
+        <button class="btn btn-secondary" onclick="goToStep('step-1')">Back</button>
+    </div>
+
+    <div id="successNotif">
+        <h2 style="color: #e4002b; margin-bottom: 5px;">Message Sent! ❤️</h2>
+        <p style="margin: 0; font-size: 16px;">Thank you — your message is now on the wall.</p>
+        <button class="btn" id="closeSuccessBtn" style="width: auto; padding: 12px 40px; font-size: 16px; margin-top:10px;">Next Guest</button>
+    </div>
+
+</div>
+<div class="footer">
+    <h3>SUSTAINABILITY CAMPAIGN</h3>
+    <p>A JOURNEY FROM AWARENESS TO MEASUREABLE IMPACT</p>
+    <p><img src="./campaignImage.png" alt="Campaign Image"></p>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getDatabase, ref, push } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+
+        let db;
+        let firebaseLoaded = false;
+        try {
+            const { firebaseConfig } = await import('./firebase-config.js');
+            const app = initializeApp(firebaseConfig);
+            db = getDatabase(app);
+            firebaseLoaded = true;
+        } catch (err) {
+            console.error('Failed to load ./firebase-config.js', err);
+            const banner = document.createElement('div');
+            banner.style = 'position:fixed;top:0;left:0;right:0;background:#ff4d4f;color:#fff;padding:12px;text-align:center;z-index:9999;font-weight:700;';
+            banner.innerText = 'Firebase configuration connection failed. Check Vercel settings.';
+            document.body.prepend(banner);
+        }
+
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+    function updateFullscreenButton() {
+        if (!fullscreenBtn) return;
+        if (document.fullscreenElement) {
+            fullscreenBtn.title = 'Exit full screen';
+            fullscreenBtn.setAttribute('aria-label', 'Exit full screen');
+        } else {
+            fullscreenBtn.title = 'Enter full screen';
+            fullscreenBtn.setAttribute('aria-label', 'Enter full screen');
+        }
+    }
+
+    function toggleFullScreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(err => {
+                console.warn('Fullscreen request failed:', err);
+            });
+        } else {
+            document.exitFullscreen().catch(err => {
+                console.warn('Exiting fullscreen failed:', err);
+            });
+        }
+    }
+
+    if (fullscreenBtn) {
+        fullscreenBtn.addEventListener('click', toggleFullScreen);
+    }
+    document.addEventListener('fullscreenchange', updateFullscreenButton);
+
+    // Navigation Logic
+    window.goToStep = function(stepId) {
+        document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
+        document.getElementById(stepId).classList.add('active');
+    };
+
+    const selectedMode = 'text';
+
+    document.getElementById('nextToStep2').addEventListener('click', () => {
+        if (!document.getElementById('guestName').value) {
+            document.getElementById('guestName').focus();
+            return;
+        }
+        goToStep('step-3-text');
+    });
+
+    // Send Logic
+    function sendToFirebase(content) {
+        // Safe-guard condition block: prevents crash if database didn't resolve
+        if (!firebaseLoaded || !db) {
+            alert("App is offline. Please check your network connection or Firebase variables.");
+            return;
+        }
+
+        const name = document.getElementById('guestName').value;
+        
+        push(ref(db, 'messages'), {
+            name: name,
+            mode: selectedMode,
+            content: content,
+            timestamp: Date.now()
+        }).then(() => {
+            document.getElementById('successNotif').classList.add('show');
+        }).catch((err) => {
+            console.error("Firebase send failed:", err);
+            alert("Error submitting card to wall.");
+        });
+    }
+
+    document.getElementById('sendTextBtn').addEventListener('click', () => {
+        const content = document.getElementById('guestMessage').value;
+        if (!content) {
+            document.getElementById('guestMessage').focus();
+            return;
+        }
+        sendToFirebase(content);
+    });
+
+    // Reset sequence button trigger
+    document.getElementById('closeSuccessBtn').addEventListener('click', () => {
+        document.getElementById('successNotif').classList.remove('show');
+        document.getElementById('guestName').value = '';
+        document.getElementById('guestMessage').value = '';
+        goToStep('step-1');
+    });
+</script>
+</body>
+</html>
